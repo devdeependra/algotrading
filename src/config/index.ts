@@ -67,7 +67,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     problems.push(`NODE_ENV must be one of ${NODE_ENVS.join(', ')}`);
   }
 
-  const port = parseIntegerInRange('PORT', env['PORT'], 3000, 1, 65535, problems);
+  const port = parseIntegerInRange('PORT', env['PORT'], 3001, 1, 65535, problems);
 
   const databaseUrl = env['DATABASE_URL'] ?? '';
   if (databaseUrl.trim() === '') {

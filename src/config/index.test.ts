@@ -29,7 +29,7 @@ describe('loadConfig', () => {
     delete env['SESSION_TTL_SECONDS'];
     delete env['NODE_ENV'];
     const cfg = loadConfig(env);
-    expect(cfg.port).toBe(3000);
+    expect(cfg.port).toBe(3001);
     expect(cfg.sessionTtlSeconds).toBe(43200);
     expect(cfg.nodeEnv).toBe('development');
   });

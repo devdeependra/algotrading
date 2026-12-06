@@ -16,8 +16,8 @@ npm run keygen            # paste output into MASTER_KEY in .env
 npm run keygen            # paste output into SESSION_SECRET in .env
 # set DATABASE_URL to a dedicated database owned by a dedicated role
 npm run migrate
-npm run dev               # API on http://localhost:3000
-npm run dev:ui            # UI on http://localhost:5173, proxies /api to 3000
+npm run dev               # API on http://localhost:3001
+npm run dev:ui            # UI on http://localhost:5173, proxies /api to 3001
 ```
 
 Set `TEST_DATABASE_URL` in `.env` to a **scratch** database to run the

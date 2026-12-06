@@ -83,7 +83,7 @@ name, or assumption may leak outside its adapter directory.
 
 ```bash
 npm run dev          # API with hot reload (tsx watch)
-npm run dev:ui       # Vite dev server, proxies /api to :3000
+npm run dev:ui       # Vite dev server, proxies /api to :3001
 npm test             # vitest, whole suite; DB tests run if TEST_DATABASE_URL is set
 npx vitest run src/crypto/envelope.test.ts   # single file
 npx vitest run -t "round-trips"              # single test by name
