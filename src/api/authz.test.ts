@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Role, User, UserStatus } from '../db/repositories/users.js';
-import { canLogIn, canManage } from './authz.js';
+import { canActFor, canLogIn, canManage, canSetExecution } from './authz.js';
 import type { Decision } from './authz.js';
 
 const reason = (d: Decision): string => (d.ok ? '' : d.reason);
@@ -65,5 +65,29 @@ describe('canManage', () => {
     expect(reason(canManage(superadmin, active, 'set_role', 'member'))).toMatch(/already member/);
     expect(canManage(superadmin, user('member', 'pending'), 'set_role', 'admin').ok).toBe(false);
     expect(canManage(superadmin, admin2, 'set_role', 'member').ok).toBe(true);
+  });
+});
+
+describe('canActFor', () => {
+  const activeMember = user('member');
+  it('everyone active manages their own resources; pending users do not', () => {
+    expect(canActFor(activeMember, activeMember).ok).toBe(true);
+    expect(canActFor(member, member).ok).toBe(false);
+  });
+  it('members cannot reach others; admins reach members; superadmin reaches admins', () => {
+    expect(reason(canActFor(activeMember, admin))).toMatch(/own resources/);
+    expect(canActFor(admin, activeMember).ok).toBe(true);
+    expect(reason(canActFor(admin, admin2))).toMatch(/other admins/);
+    expect(reason(canActFor(admin, superadmin))).toMatch(/superadmin/);
+    expect(canActFor(superadmin, admin).ok).toBe(true);
+  });
+});
+
+describe('canSetExecution', () => {
+  it('is superadmin-only and needs an active target', () => {
+    const activeMember = user('member');
+    expect(canSetExecution(superadmin, activeMember).ok).toBe(true);
+    expect(reason(canSetExecution(admin, activeMember))).toMatch(/Only the superadmin/);
+    expect(reason(canSetExecution(superadmin, member))).toMatch(/active users/);
   });
 });

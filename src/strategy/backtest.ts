@@ -132,8 +132,11 @@ function summarize(horizon: number, signals: BacktestSignal[]): HorizonSummary {
   for (const s of signals) {
     const r = s.forward[horizon]?.returnPct;
     if (r === null || r === undefined) continue;
-    returns.push(r);
-    if ((s.type === 'BUY' && r.greaterThan(0)) || (s.type === 'SELL' && r.lessThan(0))) wins++;
+    // Directional: a SELL "earns" a falling price, so its return is negated.
+    // Averages and best/worst then mean "return had you followed the signal".
+    const directional = s.type === 'SELL' ? r.negated() : r;
+    returns.push(directional);
+    if (directional.greaterThan(0)) wins++;
   }
   const count = returns.length;
   if (count === 0) {

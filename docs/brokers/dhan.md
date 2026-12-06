@@ -235,6 +235,14 @@ NSE,E,25270,EQUITY,0,BAJAJHFL,1.0,Bajaj Housing Finance,,,,1.0000,NA,ES,EQ,BAJAJ
 BSE,E,544252,EQUITY,0,BAJAJHFL,1.0,Bajaj Housing Finance,,,,1.0000,NA,ES,A,Bajaj Housing Finance Lim
 ```
 
+In the **detailed** file the live BAJAJHFL row puts the exchange symbol in
+`UNDERLYING_SYMBOL` (`BAJAJHFL`), the long name in `SYMBOL_NAME`
+(`BAJAJ HOUSING FINANCE LTD`) and Dhan's label in `DISPLAY_NAME`
+(`Bajaj Housing Finance`), contrary to the column table on the docs page. The
+adapter reads `UNDERLYING_SYMBOL` and falls back to `SYMBOL_NAME`. BSE cash
+rows carry group letters (`A`, `B`, `T`, `X`, `XT`, `M`, `MT`) in `SERIES`
+rather than `EQ`.
+
 So **BAJAJHFL on NSE_EQ is `securityId` 25270**, ISIN `INE377Y01014`, lot 1,
 tick 1.00 (the CSV says `1.0000`; the quote API returns paise-precision
 prices, so treat tick size from the CSV with suspicion and confirm against a

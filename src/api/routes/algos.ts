@@ -253,7 +253,7 @@ export function algoRouter(deps: AlgoRouteDeps): Router {
       run: run ? toPublicRun(run) : null,
       status: outcome.status,
       signal: outcome.signal
-        ? { type: outcome.signal.type, divergenceType: outcome.signal.divergenceType, price: outcome.signal.priceAtSignal.toString(), rsi: outcome.signal.rsiAtSignal.toString(), candleTime: outcome.signal.atTime.toISOString(), barsLagged: outcome.signal.barsLagged, isNew: outcome.stored !== null }
+        ? { type: outcome.signal.type, divergenceType: outcome.signal.divergenceType, price: outcome.signal.priceAtSignal.toString(), rsi: outcome.signal.rsiAtSignal.toDecimalPlaces(2).toString(), candleTime: outcome.signal.atTime.toISOString(), barsLagged: outcome.signal.barsLagged, isNew: outcome.stored !== null }
         : null,
       candles: outcome.candles,
       ...(outcome.errorCode ? { error: outcome.errorMessage, code: outcome.errorCode } : {}),

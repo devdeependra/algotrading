@@ -96,6 +96,11 @@ export class Scheduler {
     (this.deps.log ?? ((l) => console.log(`[scheduler] ${l}`)))(line);
   }
 
+  /** Drop the cached holiday table so the next tick re-reads it (after an admin edit). */
+  invalidateHolidayCache(): void {
+    this.holidayCache = null;
+  }
+
   private async holidaysFor(exchange: Exchange): Promise<Set<string>> {
     const ttl = 6 * 60 * 60 * 1000;
     if (!this.holidayCache || Date.now() - this.holidayCache.loadedAt > ttl) {
