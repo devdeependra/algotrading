@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError } from '../api';
-import type { User } from '../api';
+import { api, ApiError, errorText } from '../api';
+import type { Broker, SyncSummary, User } from '../api';
 
 type Action = 'approve' | 'reject' | 'suspend' | 'reinstate';
 
@@ -29,6 +29,7 @@ export function AdminUsersPage({ me }: { me: User }) {
 
   const act = (u: User, action: Action) => run(u.id, () => api.admin.act(u.id, action));
   const setRole = (u: User, role: 'admin' | 'member') => run(u.id, () => api.admin.setRole(u.id, role));
+  const setExecution = (u: User, enabled: boolean) => run(u.id, () => api.admin.setExecution(u.id, enabled));
 
   const canTouch = (u: User) => u.id !== me.id && u.role !== 'superadmin' && !(me.role === 'admin' && u.role === 'admin');
 
@@ -49,28 +50,44 @@ export function AdminUsersPage({ me }: { me: User }) {
     return <div className="actions">{out}</div>;
   }
 
+  function execution(u: User) {
+    const state = <span className={u.executionEnabled ? 'pos' : 'muted'}>{u.executionEnabled ? 'on' : 'off'}</span>;
+    if (me.role !== 'superadmin' || u.status !== 'active') return state;
+    return (
+      <span className="exec">
+        {state}{' '}
+        <button className="small ghost" disabled={busyId === u.id} onClick={() => setExecution(u, !u.executionEnabled)}>
+          {u.executionEnabled ? 'Revoke' : 'Grant'}
+        </button>
+      </span>
+    );
+  }
+
   if (!users) return <p className="muted">{error ?? 'Loading…'}</p>;
 
   const pending = users.filter((u) => u.status === 'pending');
   const others = users.filter((u) => u.status !== 'pending');
 
   const table = (rows: User[]) => (
-    <table className="users">
-      <thead>
-        <tr><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th></th></tr>
-      </thead>
-      <tbody>
-        {rows.map((u) => (
-          <tr key={u.id}>
-            <td>{u.email}{u.id === me.id && <span className="muted"> (you)</span>}</td>
-            <td>{u.role}</td>
-            <td><span className={`tag tag-${u.status}`}>{u.status}</span></td>
-            <td>{new Date(u.createdAt).toLocaleDateString()}</td>
-            <td>{actions(u)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="scroll">
+      <table className="users">
+        <thead>
+          <tr><th>Email</th><th>Role</th><th>Status</th><th>Execution</th><th>Joined</th><th></th></tr>
+        </thead>
+        <tbody>
+          {rows.map((u) => (
+            <tr key={u.id}>
+              <td>{u.email}{u.id === me.id && <span className="muted"> (you)</span>}</td>
+              <td>{u.role}</td>
+              <td><span className={`tag tag-${u.status}`}>{u.status}</span></td>
+              <td>{execution(u)}</td>
+              <td>{new Date(u.createdAt).toLocaleDateString()}</td>
+              <td>{actions(u)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 
   return (
@@ -83,7 +100,57 @@ export function AdminUsersPage({ me }: { me: User }) {
       <section className="card">
         <h2>All users</h2>
         {table(others)}
+        <p className="muted">Execution lets a user's algos place orders once Phase 5 ships. Off for everyone by default.</p>
       </section>
+      <InstrumentsCard />
     </>
+  );
+}
+
+function InstrumentsCard() {
+  const [count, setCount] = useState<number | null>(null);
+  const [brokers, setBrokers] = useState<Broker[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [result, setResult] = useState<SyncSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = () => api.instruments.count().then((r) => setCount(r.count)).catch(() => setCount(null));
+  useEffect(() => {
+    refresh();
+    api.brokers().then((list) => setBrokers(list.filter((b) => b.capabilities.data.instrumentList))).catch(() => setBrokers([]));
+  }, []);
+
+  async function sync(b: Broker) {
+    setBusy(b.id);
+    setError(null);
+    setResult(null);
+    try {
+      setResult(await api.admin.syncInstruments(b.id));
+      await refresh();
+    } catch (e) {
+      setError(errorText(e, 'Sync failed'));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Instruments</h2>
+      <p className="muted">{count === null ? 'Count unavailable.' : `${count} instruments available for stock search.`}</p>
+      <div className="actions start">
+        {brokers.map((b) => (
+          <button key={b.id} className="small" disabled={busy !== null} onClick={() => sync(b)}>
+            {busy === b.id ? 'Syncing…' : `Sync from ${b.displayName}`}
+          </button>
+        ))}
+      </div>
+      {result && (
+        <p className="muted">
+          {result.brokerId}: received {result.received}, inserted {result.inserted}, updated {result.updated}.
+        </p>
+      )}
+      {error && <p className="error">{error}</p>}
+    </section>
   );
 }

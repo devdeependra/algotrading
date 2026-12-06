@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { api } from '../api';
 import type { AlgoListItem, BrokerAccount, Signal, User } from '../api';
 import { navigate } from '../router';
@@ -33,7 +34,7 @@ function Dashboard() {
   }, []);
 
   const byStatus = (accounts ?? []).reduce<Record<string, number>>((acc, a) => ({ ...acc, [a.status]: (acc[a.status] ?? 0) + 1 }), {});
-  const go = (to: string) => (e: React.MouseEvent) => { e.preventDefault(); navigate(to); };
+  const go = (to: string) => (e: MouseEvent) => { e.preventDefault(); navigate(to); };
 
   return (
     <>

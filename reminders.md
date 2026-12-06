@@ -9,8 +9,31 @@
       done.
 - [ ] Add React Router when pages outgrow `ui/src/router.ts` (new dependency,
       ask first).
-- [ ] Member permissions beyond the waiting room are undefined until Phase 4
-      (signals, run history). Decide what `member` may see then.
+- [ ] Get the Dhan account (TOTP enabled for API, Data API plan) and run the
+      Phase 2/3 live gates: 200 real BAJAJHFL daily candles, overnight
+      unattended renewal, a hand-checked divergence. Confirm the historical
+      `timestamp` unit and intraday `toDate` inclusivity on that first call
+      and record both in `docs/brokers/dhan.md`.
+- [ ] Decide notifications (spec §11 #2): UI only today. Telegram or email
+      would be a new integration; ask first.
+- [ ] Regulatory route: signals-only for members today. Empanelment as an
+      algo provider is a business decision with real cost (see conversation
+      of 2026-11-23); nothing in code should move until it is taken.
+
+## Phase 2-4 follow-ups
+- [ ] Exclude `src/strategy/fixtures/generate.ts` from `tsconfig.build.json`
+      (harmless in `dist/`, just noise).
+- [ ] Refresh `NSE_HOLIDAYS_SEED` each December from the NSE circular, or add
+      an admin endpoint to edit `market_holidays`.
+- [ ] BSE series letters accepted by the Dhan instrument parser (A, B, T, X,
+      XT, M, MT) are an interpretation; confirm against a BSE-listed quote.
+- [ ] Scheduler fires at most once per slot per process; a restart inside a
+      slot re-fires it (harmless thanks to signal keys, but a `runs` row is
+      written twice). Persist the last-fired slot if that ever matters.
+- [ ] `lookbackWindow` over-fetches by ~1.6x calendar days to cover weekends
+      and holidays; tighten once real candle counts are observed.
+- [ ] Rate limit `/api/algos/:id/backtest` and `/run` per user (each is a
+      broker data call).
 
 ## Phase 1 follow-ups
 - [ ] After any UI change, run `npm run build --workspace ui` so port 3001

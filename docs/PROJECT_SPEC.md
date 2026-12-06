@@ -76,9 +76,22 @@ accounts. SEBI's retail algo framework (circular 4 Feb 2025, mandatory at all
 brokers since 1 April 2026) makes anyone doing this an algo provider. Brokers
 may only deal with empanelled providers.
 
+**Also relevant (NSE operational modalities, July 2025, para 14):** an
+empanelled provider's strategies must run on the *broker's* servers and order
+messages must originate there. A self-hosted multi-tenant platform placing
+orders for members does not fit the provider model either; it is a different
+product shape altogether.
+
 **Design consequences:**
-- The system is single-operator. Build users/auth, but **no multi-user order
-  routing**.
+- **Multi-user signals, single-operator execution.** Members may attach their
+  own broker accounts (their own data subscription), configure algos on any
+  stock, backtest, and receive signals. The system never places an order for
+  anyone whose `users.execution_enabled` is false, and only the superadmin can
+  set it, for accounts they own. Until the operator decides on empanelment that
+  means only the operator's own account. Execution itself is Phase 5+.
+- A member's credentials are held server-side under envelope encryption. That
+  is full control of their trading account, so host hardening (§8.1) is not
+  optional once anyone but the operator is onboarded.
 - Static IP whitelisting is required for order placement at Indian brokers. On
   Dhan it is required only for order placement, not for fetching data or order
   details. Note: once set, a Dhan IP cannot be changed for 7 days — decide
@@ -388,14 +401,15 @@ PostgreSQL. No market data is stored — candles are fetched per run and discard
 
 | Table | Purpose |
 |---|---|
-| `users` | id, email, password_hash, role (superadmin/admin/member), status (pending/active/suspended/rejected), approved_by, approved_at, created_at, updated_at |
-| `broker_accounts` | user_id, broker_id, label, encrypted_credentials, status |
-| `broker_sessions` | broker_account_id, encrypted_access_token, expires_at, last_renewed_at |
-| `instruments` | internal id, symbol, exchange, name, instrument_type, tick_size, lot_size |
+| `users` | id, email, password_hash, role (superadmin/admin/member), status (pending/active/suspended/rejected), approved_by, approved_at, execution_enabled, created_at, updated_at |
+| `broker_accounts` | user_id, broker_id, label, auth_mode, encrypted_credentials, status (unverified/connected/error/disabled), last_checked_at, last_error |
+| `broker_sessions` | broker_account_id, encrypted_access_token, obtained_at, expires_at, meta JSONB |
+| `instruments` | internal id, symbol, exchange, name, instrument_type, tick_size, lot_size, isin |
 | `instrument_broker_refs` | instrument_id, broker_id, broker_ref — the `brokerRefs` map, normalised |
-| `strategy_configs` | user_id, broker_account_id, instrument_id, interval, params JSONB, schedule_cron, enabled, dry_run |
-| `runs` | config_id, started_at, finished_at, status (OK/SKIPPED_NO_TOKEN/ERROR), error_code, error_message |
-| `signals` | run_id, config_id, type, divergence_type, price, rsi, pivots JSONB, bars_lagged, generated_at |
+| `strategy_configs` | user_id, name, broker_account_id, instrument_id, strategy_id, interval, params JSONB, schedule JSONB, enabled, dry_run |
+| `runs` | config_id, started_at, finished_at, status (RUNNING/OK/SKIPPED_MARKET_CLOSED/SKIPPED_NO_TOKEN/SKIPPED_OVERLAP/ERROR), trigger, candles_fetched, signal_type, error_code, error_message |
+| `signals` | run_id, config_id, user_id, type, divergence_type, signal_key (unique per config), price, rsi, pivots JSONB, bars_lagged, candle_time, generated_at, acknowledged_at |
+| `market_holidays` | exchange, day, description |
 | `orders` | **Phase 5+.** signal_id, broker_account_id, broker_order_id, client_tag, side, qty, order_type, status, filled_qty, avg_price, timestamps |
 | `positions` | **Phase 5+.** config_id, instrument_id, state, qty, avg_entry_price, opened_at, closed_at |
 | `risk_events` | **Phase 6+.** type, details JSONB, created_at — every limit breach and kill-switch activation |
@@ -418,7 +432,7 @@ accordingly: no shared access, no credentials in logs, encrypted at rest.
 
 ## 9. Scheduler
 
-- `node-cron`, timezone `Asia/Kolkata`.
+- Stdlib minute ticker in IST (no `node-cron`; see Phase 4 note).
 - **Market calendar table** with NSE holidays. Check before every run. A run
   outside market hours is skipped and logged as such, not treated as an error.
   Crypto venues set `capabilities.market.alwaysOpen` and bypass this.
@@ -450,8 +464,8 @@ approve, reject, suspend and reinstate members. Only the superadmin changes
 roles. Nobody modifies their own account. Every transition writes `audit_log`.
 Startup reconciliation re-binds the superadmin if the config email changes.
 
-**Regulatory note:** roles gate access to the operator's single system. An
-approved member must never be able to attach their own broker account or have
+**Regulatory note:** roles gate access to the operator's single system.
+Members may attach broker accounts and receive signals, but must never have
 orders placed for them (§4).
 
 **Gate:** signup lands pending; pending user sees only the waiting page and
@@ -461,17 +475,63 @@ profile; admin approves from the users page; audit rows exist for each step.
 `BrokerAdapter` interface, capability model, canonical types, error taxonomy,
 registry, contract test suite. Dhan adapter: headless TOTP auth, session
 storage and renewal, instrument resolution, historical candles.
+
+Built 2026-12-06. Additions to the original plan:
+- Each adapter declares its **auth modes** (`capabilities.auth.modes`): field
+  names, labels, which are secret, which modes are headless. The UI renders
+  credential forms from this; adding a broker changes no UI code. Dhan offers
+  `totp` (headless) and `token` (pasted daily token, not headless).
+- **Broker accounts are per user**, many per user, many brokers per user.
+  `broker_accounts` holds envelope-encrypted credentials bound to the row id;
+  `broker_sessions` holds the encrypted access token. `SessionManager` is the
+  only code that sees plaintext and owns the renew-if-expired decision.
+- A **demo adapter** (`demo`, synthetic deterministic candles) is registered
+  when `ENABLE_DEMO_BROKER=true` (never in production) so the product can be
+  exercised end to end before a real account exists, and so the contract
+  suite has a reference implementation.
+- Trading methods are **absent from the interface** until Phase 5 (hard rule
+  1), so `capabilities.trading.supported` is false everywhere.
+- Instruments are seeded into `instruments` / `instrument_broker_refs` from
+  Dhan's public CSV via an admin sync; the stock picker searches that table.
+
 **Gate:** fetch 200 BAJAJHFL daily candles through the adapter; contract tests
-pass; token renews unattended across a real day boundary.
+pass; token renews unattended across a real day boundary. Contract tests pass
+(fake fetch + demo). The two live checks wait for a Dhan account with TOTP
+and the Data API plan.
 
 ### Phase 3 — Strategy engine
 Wilder RSI, pivot detection, divergence rules, signal type. Fixtures and tests.
+
+Built 2026-12-06. Strategies are a **registry** (`src/strategy/registry.ts`):
+each declares id, parameter schema with defaults and bounds, supported
+intervals, `parseParams`, `minCandles`, `lookback`, `evaluate`. The UI builds
+the parameter form from the schema. A signal carries a stable `key`
+(`${divergenceType}:${pivotB.time}`) so a re-evaluation alerts once per
+divergence, not once per run. A **backtester** (`src/strategy/backtest.ts`)
+replays a strategy bar by bar over fetched candles and reports per-signal
+forward returns at 5/10/20 bars with directional win rate, average, median,
+best and worst. Nothing is persisted; it is a read-only replay.
+
 **Gate:** all fixtures pass; RSI matches an independent implementation; a
-hand-checked BAJAJHFL divergence is reproduced correctly.
+hand-checked BAJAJHFL divergence is reproduced correctly. Fixtures and the
+independent RSI cross-check pass; the hand-checked BAJAJHFL divergence waits
+for real candles.
 
 ### Phase 4 — Scheduling and signals
 Market calendar, cron runner, run log, signal persistence, notifications,
 signal history UI, config editing.
+
+Built 2026-12-06, except notifications beyond the UI (open decision #2). A
+`strategy_configs` row ("algo") binds a stock, a strategy with params, an
+interval, one of the owner's broker accounts, and a schedule: `daily` at an
+IST wall-clock time or `intraday` every N minutes during market hours. The
+scheduler is a **stdlib minute ticker**, not `node-cron`: both schedule kinds
+are trivial to check per minute and a ticker keeps tests deterministic. Every
+tick that is due writes a `runs` row, including `SKIPPED_MARKET_CLOSED`,
+`SKIPPED_NO_TOKEN` (non-headless account with a dead token) and
+`SKIPPED_OVERLAP`. Signals land in `signals` with an unread flag; the UI
+shows them and a badge count. Market holidays are seeded from the NSE 2026
+circular into `market_holidays`.
 **Gate:** runs unattended for five consecutive trading days with no manual token
 intervention and no missed runs.
 

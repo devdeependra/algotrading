@@ -36,7 +36,9 @@ function useUnreadCount(enabled: boolean): number {
 }
 
 /** Pages that change signals dispatch this so the badge refreshes at once. */
-export const notifySignalsChanged = (): void => window.dispatchEvent(new Event('signals-changed'));
+export const notifySignalsChanged = (): void => {
+  window.dispatchEvent(new Event('signals-changed'));
+};
 
 export function Layout({ health, me, onSignOut, children }: Props) {
   const path = usePath();

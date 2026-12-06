@@ -1,5 +1,53 @@
 # Last work
 
+## 2026-12-06 — Phases 2 to 4 built: brokers, strategy, backtest, algos, scheduler, signals, UI
+
+**Done**
+- `src/brokers/`: `BrokerAdapter` (no trading methods until Phase 5),
+  capabilities with adapter-declared auth modes, canonical types, `BrokerError`
+  taxonomy, registry, token bucket, `normalizeCandles`, `SessionManager`
+  (envelope-encrypted credentials and tokens bound to the account id,
+  renew-if-expired for headless modes). Dhan adapter (TOTP from stdlib, token
+  mode, profile, CSV instrument parser, daily and intraday candles with 90-day
+  chunking, quote, full error-code mapping) tested with a fake fetch. Demo
+  adapter with deterministic synthetic candles. Shared contract suite.
+- `src/strategy/`: Wilder RSI, fractal pivots, regular and hidden divergence,
+  `StrategyDefinition` registry with parameter schemas, seven JSON fixtures
+  with a generator that verifies them, backtester with directional forward
+  returns.
+- DB migration `20261206000003`: `execution_enabled` on users,
+  `broker_accounts`, `broker_sessions`, `instruments`,
+  `instrument_broker_refs`, `strategy_configs`, `runs`, `signals`,
+  `market_holidays`. Repositories plus in-memory fakes for all.
+- API: `/brokers`, `/broker-accounts` (+test, admin acting for members),
+  `/instruments` (+admin sync), `/strategies`, `/algos` (+run, backtest,
+  runs), `/signals` (+unread-count, ack), `PATCH /admin/users/:id/execution`.
+  `canActFor` / `canSetExecution` in authz.
+- Scheduler: IST calendar with the NSE 2026 holiday seed (from circular
+  FAOP71777), runner with overlap guard and signal de-duplication, minute
+  ticker with daily and intraday schedules. Wired in `src/index.ts` behind
+  `SCHEDULER_ENABLED`; demo instruments seeded on first start.
+- UI (fork): Brokers, Algos, Backtest, Signals pages, dashboard, execution
+  toggle and instrument sync on the admin page.
+- Port moved to 3001. Postgres container had been removed; recreated on the
+  surviving volume. Docs: spec §4/§8/§9/§10, CLAUDE.md, README, Dhan notes.
+
+**Decisions taken on the user's behalf (defaults, revisit if wrong)**
+- Members: signals only; execution per-user flag off by default, superadmin
+  sets it. Admins may manage members' broker accounts and algos.
+- Instrument universe: NSE and BSE cash equities.
+- Dhan keeps a pasted-token mode alongside TOTP.
+- Scheduler is a stdlib ticker, not node-cron (dependency rule, determinism).
+
+**Current state**
+- 194 backend tests green, typecheck and lint clean. Smoke through the demo
+  broker via curl: account → test → search → algo → backtest → run → signals.
+
+**Next step**
+- Review the UI in the browser at :5173, then commit the UI and push.
+- Get the Dhan account and run the live gates (see reminders).
+- Hosting + deployment before the Phase 4 five-day gate.
+
 ## 2026-11-23 — Dhan verification for Phase 2; stale UI build fixed
 
 **Done**
