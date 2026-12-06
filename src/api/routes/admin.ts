@@ -3,7 +3,7 @@ import type { AppConfig } from '../../config/index.js';
 import type { AuditLogRepository } from '../../db/repositories/auditLog.js';
 import { toPublicUser, USER_STATUSES } from '../../db/repositories/users.js';
 import type { Role, User, UserPatch, UserRepository, UserStatus } from '../../db/repositories/users.js';
-import { canManage, TRANSITIONS } from '../authz.js';
+import { canManage, canSetExecution, TRANSITIONS } from '../authz.js';
 import type { AdminAction } from '../authz.js';
 import { currentUser, requireActive, requireAuth, requireRole } from '../middleware/requireAuth.js';
 
@@ -71,6 +71,36 @@ export function adminRouter({ config, users, audit }: AdminDeps): Router {
     const role = (typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>)['role'] : undefined) as Role | undefined;
     const result = await apply(actor, req.params['id'] as string, 'set_role', role === undefined ? {} : { role }, role);
     res.status(result.status).json(result.body);
+  });
+
+  /** Superadmin only: whether this user's algos may ever place orders (Phase 5+). */
+  router.patch('/admin/users/:id/execution', async (req, res) => {
+    const actor = currentUser(req);
+    const enabled = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>)['enabled'] : undefined;
+    if (typeof enabled !== 'boolean') {
+      res.status(400).json({ error: 'enabled must be a boolean' });
+      return;
+    }
+    const target = await users.findById(req.params['id'] as string);
+    if (!target) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    const decision = canSetExecution(actor, target);
+    if (!decision.ok) {
+      res.status(403).json({ error: decision.reason });
+      return;
+    }
+    const updated = (await users.update(target.id, { executionEnabled: enabled })) as User;
+    await audit.append({
+      actorId: actor.id,
+      action: enabled ? 'user.execution_granted' : 'user.execution_revoked',
+      entityType: 'user',
+      entityId: target.id,
+      before: toPublicUser(target),
+      after: toPublicUser(updated),
+    });
+    res.json(toPublicUser(updated));
   });
 
   return router;

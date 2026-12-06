@@ -1,23 +1,21 @@
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FakeAuditLog } from '../test/fakeAudit.js';
-import { FakeUserRepository } from '../test/fakeUsers.js';
 import { testConfig } from '../test/testConfig.js';
+import { fastScrypt, testHarness } from '../test/testApp.js';
 import { createApp } from './app.js';
 
-const fastScrypt = { N: 2 ** 10, r: 8, p: 1 };
 const PW = 'correct-horse-battery';
 
 describe('API', () => {
   let server: Server;
   let base: string;
   let dbUp = true;
-  const users = new FakeUserRepository();
-  const audit = new FakeAuditLog();
+  const h = testHarness({ checkDb: async () => dbUp });
+  const { users, audit } = h;
 
   beforeAll(async () => {
-    const app = createApp({ config: testConfig(), users, audit, checkDb: async () => dbUp, version: '0.0.0-test', scryptParams: fastScrypt });
+    const app = createApp(h.deps);
     server = app.listen(0);
     await new Promise<void>((resolve) => server.once('listening', resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -173,10 +171,9 @@ describe('API', () => {
 
   it('does not leak internals on unexpected errors', async () => {
     const broken = createApp({
+      ...h.deps,
       config: testConfig(),
       users: { ...users, findByEmail: async () => { throw new Error('secret-pin-1234 leaked'); } } as never,
-      audit,
-      checkDb: async () => true,
       version: 'x',
       scryptParams: fastScrypt,
     });

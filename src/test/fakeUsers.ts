@@ -11,7 +11,7 @@ export class FakeUserRepository implements UserRepository {
       throw new DuplicateEmailError();
     }
     const now = new Date();
-    const user: User = { id: randomUUID(), email, passwordHash, role, status, approvedBy: null, approvedAt: null, createdAt: now, updatedAt: now };
+    const user: User = { id: randomUUID(), email, passwordHash, role, status, approvedBy: null, approvedAt: null, executionEnabled: false, createdAt: now, updatedAt: now };
     this.users.push(user);
     return { ...user };
   }

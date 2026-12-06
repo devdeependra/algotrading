@@ -9,7 +9,7 @@ let n = 0;
 function user(role: Role, status: UserStatus = 'active'): User {
   n += 1;
   const now = new Date();
-  return { id: `u${n}`, email: `${role}${n}@x.io`, passwordHash: 'h', role, status, approvedBy: null, approvedAt: null, createdAt: now, updatedAt: now };
+  return { id: `u${n}`, email: `${role}${n}@x.io`, passwordHash: 'h', role, status, approvedBy: null, approvedAt: null, executionEnabled: false, createdAt: now, updatedAt: now };
 }
 
 const superadmin = user('superadmin');

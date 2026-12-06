@@ -65,3 +65,25 @@ export function canManage(actor: User, target: User, action: AdminAction, newRol
   }
   return allow;
 }
+
+/**
+ * Ownership rules for broker accounts and algos. A user manages their own;
+ * admins manage members' as well; the superadmin manages everyone's. Admins
+ * never reach into other admins' resources, mirroring `canManage`.
+ */
+export function canActFor(actor: User, owner: Pick<User, 'id' | 'role'>): Decision {
+  if (actor.status !== 'active') return deny('Your account is not active');
+  if (actor.id === owner.id) return allow;
+  if (!isAdmin(actor)) return deny('You can only manage your own resources');
+  if (owner.role === 'superadmin') return deny("The superadmin's resources cannot be managed by others");
+  if (actor.role === 'admin' && owner.role === 'admin') return deny("Admins cannot manage other admins' resources");
+  return allow;
+}
+
+/** Only the superadmin grants order execution, and never to themselves through the admin API. */
+export function canSetExecution(actor: User, target: User): Decision {
+  if (actor.status !== 'active') return deny('Your account is not active');
+  if (actor.role !== 'superadmin') return deny('Only the superadmin can change execution rights');
+  if (target.status !== 'active') return deny('Only active users can be granted execution');
+  return allow;
+}

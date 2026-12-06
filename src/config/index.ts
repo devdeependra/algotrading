@@ -14,6 +14,13 @@ export interface AppConfig {
    * and can never be demoted or suspended. Lower-cased.
    */
   superadminEmail: string;
+  /**
+   * Register the demo broker (synthetic data) so the product can be exercised
+   * without a real broker account. Never true in production.
+   */
+  enableDemoBroker: boolean;
+  /** Start the minute scheduler. Off in tests and one-off scripts. */
+  schedulerEnabled: boolean;
 }
 
 /**
@@ -56,6 +63,15 @@ function parseIntegerInRange(name: string, raw: string | undefined, fallback: nu
   return n;
 }
 
+function parseBoolean(name: string, raw: string | undefined, fallback: boolean, problems: string[]): boolean {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const v = raw.trim().toLowerCase();
+  if (v === 'true' || v === '1' || v === 'yes') return true;
+  if (v === 'false' || v === '0' || v === 'no') return false;
+  problems.push(`${name} must be true or false`);
+  return fallback;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const problems: string[] = [];
 
@@ -93,7 +109,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     problems.push('SUPERADMIN_EMAIL is required and must be an email address');
   }
 
+  const enableDemoBroker = parseBoolean('ENABLE_DEMO_BROKER', env['ENABLE_DEMO_BROKER'], false, problems);
+  if (enableDemoBroker && nodeEnv === 'production') problems.push('ENABLE_DEMO_BROKER cannot be true in production');
+  const schedulerEnabled = parseBoolean('SCHEDULER_ENABLED', env['SCHEDULER_ENABLED'], nodeEnv !== 'test', problems);
+
   if (problems.length > 0) throw new ConfigError(problems);
 
-  return { nodeEnv, port, databaseUrl, masterKey, sessionSecret, sessionTtlSeconds, superadminEmail };
+  return { nodeEnv, port, databaseUrl, masterKey, sessionSecret, sessionTtlSeconds, superadminEmail, enableDemoBroker, schedulerEnabled };
 }

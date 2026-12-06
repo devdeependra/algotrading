@@ -10,6 +10,8 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     sessionSecret: randomBytes(32),
     sessionTtlSeconds: 3600,
     superadminEmail: 'root@example.com',
+    enableDemoBroker: true,
+    schedulerEnabled: false,
     ...overrides,
   };
 }

@@ -14,6 +14,8 @@ export interface User {
   status: UserStatus;
   approvedBy: string | null;
   approvedAt: Date | null;
+  /** Superadmin-granted. Required for any order placement (Phase 5+). */
+  executionEnabled: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -25,6 +27,7 @@ export interface PublicUser {
   role: Role;
   status: UserStatus;
   approvedAt: string | null;
+  executionEnabled: boolean;
   createdAt: string;
 }
 
@@ -35,6 +38,7 @@ export function toPublicUser(u: User): PublicUser {
     role: u.role,
     status: u.status,
     approvedAt: u.approvedAt ? u.approvedAt.toISOString() : null,
+    executionEnabled: u.executionEnabled,
     createdAt: u.createdAt.toISOString(),
   };
 }
@@ -52,6 +56,7 @@ export interface UserPatch {
   approvedBy?: string | null;
   approvedAt?: Date | null;
   passwordHash?: string;
+  executionEnabled?: boolean;
 }
 
 export interface UserFilter {
@@ -84,11 +89,12 @@ interface UserRow {
   status: UserStatus;
   approved_by: string | null;
   approved_at: Date | null;
+  execution_enabled: boolean;
   created_at: Date;
   updated_at: Date;
 }
 
-const COLUMNS = 'id, email, password_hash, role, status, approved_by, approved_at, created_at, updated_at';
+const COLUMNS = 'id, email, password_hash, role, status, approved_by, approved_at, execution_enabled, created_at, updated_at';
 
 function toUser(row: UserRow): User {
   return {
@@ -99,6 +105,7 @@ function toUser(row: UserRow): User {
     status: row.status,
     approvedBy: row.approved_by,
     approvedAt: row.approved_at,
+    executionEnabled: row.execution_enabled,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -112,6 +119,7 @@ const PATCH_COLUMNS: Record<keyof UserPatch, string> = {
   approvedBy: 'approved_by',
   approvedAt: 'approved_at',
   passwordHash: 'password_hash',
+  executionEnabled: 'execution_enabled',
 };
 
 export class PgUserRepository implements UserRepository {
