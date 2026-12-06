@@ -28,8 +28,8 @@ export class FakeInstrumentRepository implements InstrumentRepository {
       .slice(0, q.limit ?? 20);
   }
 
-  async count(): Promise<number> {
-    return this.instruments.length;
+  async count(brokerId?: string): Promise<number> {
+    return brokerId ? this.instruments.filter((i) => i.brokerRefs[brokerId] !== undefined).length : this.instruments.length;
   }
 
   async upsertMany(brokerId: string, list: Instrument[]): Promise<UpsertSummary> {

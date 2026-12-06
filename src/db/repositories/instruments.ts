@@ -48,7 +48,8 @@ export interface InstrumentRepository {
   findBySymbol(symbol: string, exchange: Exchange): Promise<Instrument | null>;
   /** Prefix match on symbol, substring match on name; symbol matches first. */
   search(q: InstrumentSearch): Promise<Instrument[]>;
-  count(): Promise<number>;
+  /** All instruments, or only those with a ref for `brokerId`. */
+  count(brokerId?: string): Promise<number>;
   /**
    * Merge a broker's instrument list. Match on (exchange, symbol); the
    * adapter's `brokerRefs[brokerId]` is written to instrument_broker_refs.
@@ -124,8 +125,10 @@ export class PgInstrumentRepository implements InstrumentRepository {
     return rows.map(toInstrument);
   }
 
-  async count(): Promise<number> {
-    const { rows } = await this.pool.query<{ n: string }>('SELECT count(*)::text AS n FROM instruments');
+  async count(brokerId?: string): Promise<number> {
+    const { rows } = brokerId
+      ? await this.pool.query<{ n: string }>('SELECT count(DISTINCT instrument_id)::text AS n FROM instrument_broker_refs WHERE broker_id = $1', [brokerId])
+      : await this.pool.query<{ n: string }>('SELECT count(*)::text AS n FROM instruments');
     return Number(rows[0]?.n ?? 0);
   }
 

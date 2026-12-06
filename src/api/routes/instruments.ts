@@ -39,8 +39,9 @@ export function instrumentRouter({ config, users, audit, registry, instruments }
     res.json(list.map(toPublicInstrument));
   });
 
-  router.get('/instruments/count', ...guard, async (_req, res) => {
-    res.json({ count: await instruments.count() });
+  router.get('/instruments/count', ...guard, async (req, res) => {
+    const brokerId = typeof req.query['brokerId'] === 'string' ? req.query['brokerId'] : undefined;
+    res.json({ count: await instruments.count(brokerId) });
   });
 
   router.get('/instruments/:id', ...guard, async (req, res) => {

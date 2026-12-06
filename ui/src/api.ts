@@ -308,7 +308,7 @@ export const api = {
   instruments: {
     search: (q: string, opts: { exchange?: Exchange; brokerId?: string } = {}) =>
       request<Instrument[]>(`/api/instruments${query({ q, exchange: opts.exchange, brokerId: opts.brokerId })}`),
-    count: () => request<{ count: number }>('/api/instruments/count'),
+    count: (brokerId?: string) => request<{ count: number }>(`/api/instruments/count${brokerId ? `?brokerId=${encodeURIComponent(brokerId)}` : ''}`),
   },
   strategies: () => request<Strategy[]>('/api/strategies'),
   algos: {

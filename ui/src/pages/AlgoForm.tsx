@@ -184,8 +184,8 @@ function StockPicker({ brokerId, value, current, onChange }: PickerProps) {
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
-    api.instruments.count().then((r) => setCount(r.count)).catch(() => setCount(null));
-  }, []);
+    api.instruments.count(brokerId).then((r) => setCount(r.count)).catch(() => setCount(null));
+  }, [brokerId]);
 
   useEffect(() => {
     if (q.trim().length < 1) {

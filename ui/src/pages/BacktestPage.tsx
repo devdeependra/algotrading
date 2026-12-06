@@ -122,7 +122,7 @@ export function BacktestPage({ id }: { id: string }) {
                         <td>{Number(s.rsi).toFixed(2)}</td>
                         <td>{s.pivots ? <PivotCell price={s.pivots.priceA} rsi={s.pivots.rsiA} /> : '—'}</td>
                         <td>{s.pivots ? <PivotCell price={s.pivots.priceB} rsi={s.pivots.rsiB} /> : '—'}</td>
-                        {result.horizons.map((h) => <td key={h.horizon}><Pct v={s.forward[String(h.horizon)]?.returnPct ?? null} /></td>)}
+                        {result.horizons.map((h) => <td key={h.horizon}><Pct v={s.forward[String(h.horizon)]?.returnPct ?? null} sell={s.type === 'SELL'} /></td>)}
                       </tr>
                     ))}
                   </tbody>
@@ -136,10 +136,13 @@ export function BacktestPage({ id }: { id: string }) {
   );
 }
 
-function Pct({ v }: { v: string | null }) {
+/** Price change in percent; for a sell the colour flips, since a fall is what the signal wanted. */
+function Pct({ v, sell = false }: { v: string | null; sell?: boolean }) {
   if (v === null) return <span className="muted">—</span>;
   const n = Number(v);
-  return <span className={n > 0 ? 'pos' : n < 0 ? 'neg' : ''}>{n > 0 ? '+' : ''}{n.toFixed(2)}%</span>;
+  const good = sell ? n < 0 : n > 0;
+  const bad = sell ? n > 0 : n < 0;
+  return <span className={good ? 'pos' : bad ? 'neg' : ''}>{n > 0 ? '+' : ''}{n.toFixed(2)}%</span>;
 }
 
 function PivotCell({ price, rsi }: { price: { time: string; value: string }; rsi: { value: string } }) {
